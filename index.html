@@ -65,7 +65,7 @@ footer .go{font-size:18px;min-height:52px;padding-inline:18px}footer .go:disable
 nav{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:#0004;border-radius:12px;padding:4px}nav a{color:#fff;text-align:center;white-space:nowrap;text-decoration:none;min-height:44px;padding:9px 0;font-size:clamp(14px,4.1vw,17px);border-radius:10px;font-weight:500;border:1.5px solid transparent}
 nav a[aria-current]{background:var(--sun);color:#1d1210}nav a:focus-visible{outline:3px solid #fff}
 .office header{padding-bottom:12px}.office .top{margin:0}
-#keybox{border:3px solid var(--sun);border-radius:14px;padding:12px 16px 16px;margin-bottom:18px}#keybox p{margin:0 0 8px}#qrpic{width:min(100%,300px);margin:14px auto 0;border-radius:8px;image-rendering:pixelated}#qrpic:not([hidden]){display:block}
+#keybox{border:3px solid var(--sun);border-radius:14px;padding:12px 16px 16px;margin-bottom:18px}#aadd{width:100%;margin-bottom:16px}#fphoto{color:var(--link);border-color:var(--link)}#fnote{margin:10px 0}#codes{margin-bottom:12px}#codes p{margin:4px 0;font-weight:500;overflow-wrap:anywhere}#keybox p{margin:0 0 8px}#qrpic{width:min(100%,300px);margin:14px auto 0;border-radius:8px;image-rendering:pixelated}#qrpic:not([hidden]){display:block}
 #sales h2{font-size:21px;font-weight:600;margin:24px 0 4px}#sales .tag{margin:0}#sales .tag h2{margin:0;font-size:20px;font-weight:500}
 .sum{display:block;font-size:clamp(48px,15vw,72px);font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
 #stock h2{font-size:21px;font-weight:600;margin:24px 0 4px}#stock .tag{margin:0;min-height:0}#stock .tag h2{margin:0;font-size:22px}
@@ -2423,11 +2423,11 @@ var qrcode = function() {
 <h2>รับของเข้าล่าสุด</h2><ul id="ins"></ul>
 </div></section>
 <section id="admin" hidden>
+<button class="main" id="aadd">+ เพิ่มสินค้าใหม่ (สแกนได้)</button>
 <p class="lead">แก้ตัวเลขแล้วแตะที่อื่น ราคาใหม่จะบันทึกและใช้กับการสแกนทันที</p>
 <label for="aq">ค้นหาสินค้า</label><input id="aq" type="search" autocomplete="off" placeholder="เช่น เบียร์">
 <p id="amsg" role="status"></p>
 <ul id="rows"></ul>
-<button class="main" id="aadd">เพิ่มสินค้าใหม่</button>
 </section>
 <div id="listbox">
 <label for="q" id="qlabel">ค้นหาสินค้า</label><input id="q" type="search" autocomplete="off" placeholder="เช่น โค้ก หรือ ลีโอ">
@@ -2437,6 +2437,9 @@ var qrcode = function() {
 </div>
 <form id="form" hidden autocomplete="off">
 <h2 id="ftitle"></h2>
+<div class="cam" id="fcam" hidden><video id="fvideo" playsinline muted></video><div class="aim"></div></div>
+<div class="row"><button type="button" class="main" id="fscan">สแกนบาร์โค้ดหรือ QR</button><label class="file" id="fphoto">ถ่ายรูปแทน<input id="fshot" type="file" accept="image/*" capture="environment"></label></div>
+<p id="fnote" role="status"></p><div id="codes"></div>
 <div class="grid">
 <label class="wide">ชื่อสินค้า<input id="fname" required maxlength="80"></label>
 <label>ราคา (บาท)<input id="fprice" inputmode="decimal" required></label>
@@ -2445,7 +2448,6 @@ var qrcode = function() {
 <label>โปร: กี่ชิ้น (ถ้ามี)<input id="fqty" inputmode="numeric"></label>
 <label>โปร: รวมกี่บาท<input id="fpro" inputmode="decimal"></label>
 </div>
-<div id="codes"></div>
 <p id="ferr" role="alert"></p>
 <div class="row"><button class="main" id="save">บันทึก</button><button type="button" class="sec" id="cancel">ยกเลิก</button><button type="button" class="sec" id="del">ลบสินค้านี้</button></div>
 </form>
@@ -2851,39 +2853,67 @@ function drawAdmin(){
 $('aq').oninput=()=>{$('amsg').textContent='';drawAdmin()};$('aadd').onclick=()=>openForm(null);
 function layout(){const f=!$('form').hidden;show('sellv',page==='sell');show('bill',page==='sell'&&!f&&!linking);show('bar',page==='sell');show('listbox',page==='sell'&&!f);show('sales',page==='sales');show('stockv',page==='stock');show('admin',admin&&!f)}
 function route(){page={'#prices':'prices','#sales':'sales','#stock':'stock'}[location.hash]||'sell';admin=page==='prices';sel='';document.body.classList.toggle('office',page!=='sell');
-  if(page!=='sell'&&stream)stop();show('form',0);
+  if(page!=='sell'&&stream)stop();fstop();show('form',0);
   $('h1').textContent={sell:'ขายของ สแกนคิดเงิน',sales:'ยอดขาย',stock:'คลังสินค้า',prices:'หลังบ้าน จัดการราคา'}[page];
   document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+page?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
   layout();draw();drawSales();drawStock();drawKey();scrollTo(0,0)}
 addEventListener('hashchange',route);
 
+// ---- scanning inside the product form
+let added=[], fstream=null, frun=0;
+function fstop(){frun++;fstream?.getTracks().forEach(t=>t.stop());fstream=null;$('fvideo').srcObject=null;show('fcam',0);$('fscan').textContent='สแกนบาร์โค้ดหรือ QR'}
+async function fstart(){
+  try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}
+  if(stream)stop();fstop();const id=frun;let cand='',fails=0;$('fnote').textContent='กำลังเปิดกล้อง…';$('fscan').textContent='ปิดกล้อง';
+  try{const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    if(id!==frun){s.getTracks().forEach(t=>t.stop());return}
+    fstream=s;const v=$('fvideo');v.srcObject=s;show('fcam',1);await v.play();if(id!==frun)return;s.getVideoTracks()[0].onended=()=>{if(id===frun)fstop()};
+    $('fnote').textContent='ส่องบาร์โค้ดของสินค้าให้อยู่ในกรอบ ห่างประมาณ 15–20 ซม.';
+    while(id===frun){
+      if(v.videoWidth)try{const c=await decode(pixels(v,v.videoWidth,v.videoHeight,1280));fails=0;if(id!==frun)return;if(c&&c===cand){fstop();beep();addCode(c);return}cand=c||cand}
+        catch(e){if(++fails>5)throw e}
+      await new Promise(r=>setTimeout(r,120))}
+  }catch(e){if(id!==frun)return;fstop();$('fnote').textContent=e.name==='NotFoundError'?'ไม่พบกล้องในเครื่องนี้ กรอกชื่อและราคาได้เลย':'เปิดกล้องไม่ได้ อนุญาตให้ใช้กล้องแล้วลองอีกครั้ง หรือกด “ถ่ายรูปแทน”'}}
+function addCode(c){
+  const p=items.find(x=>x.id===editId),o=items.find(x=>x.id!==editId&&(x.barcodes||[]).includes(c)),n=$('fnote');
+  if(o){n.textContent=`บาร์โค้ดนี้เป็นของ ${o.name} ราคา ${baht(o.price)} บาทอยู่แล้ว `;n.append(btn('แก้ไขสินค้านั้น',()=>openForm(o),'sec'));return}
+  removed=removed.filter(x=>x!==c);if(!added.includes(c)&&!(p?.barcodes||[]).includes(c))added.push(c);
+  n.textContent=p?'ได้บาร์โค้ดแล้ว กดบันทึกด้านล่าง':'ได้บาร์โค้ดแล้ว ใส่ชื่อกับราคา แล้วกดบันทึก';drawCodes(p)}
+$('fscan').onclick=()=>{if($('fscan').textContent==='ปิดกล้อง'){fstop();$('fnote').textContent=''}else fstart()};
+$('fshot').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;fstop();const id=frun,n=$('fnote');n.textContent='กำลังอ่านบาร์โค้ด…';const url=URL.createObjectURL(f);
+  try{const im=new Image;im.src=url;await im.decode();let c='';for(const m of [1600,2600,900]){c=await decode(pixels(im,im.naturalWidth,im.naturalHeight,m));if(c)break}
+    if(id===frun){if(c)addCode(c);else n.textContent='อ่านไม่เจอ ลองถ่ายใหม่ให้บาร์โค้ดชัดและเต็มเส้น'}}catch{if(id===frun)n.textContent='เปิดรูปนี้ไม่ได้ ลองถ่ายใหม่'}
+  URL.revokeObjectURL(url)};
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('fscan').textContent==='ปิดกล้อง'){fstop();$('fnote').textContent=''}});
+
 // ---- add and edit
 const F={name:'fname',price:'fprice',unit:'funit',cold:'fcold',promoQty:'fqty',promoPrice:'fpro'};
 function openForm(p,vals){
-  if(!db){$('amsg').textContent=$('msg').textContent='ยังเชื่อมต่อที่เก็บราคาไม่ได้ ลองรีเฟรชหน้านี้';return}
-  editId=p?p.id:null;removed=[];armed=false;
+  if(!db||!loaded){$('amsg').textContent=$('msg').textContent='ยังเชื่อมต่อที่เก็บราคาไม่ได้ ลองรีเฟรชหน้านี้';return}
+  fstop();$('fnote').textContent='';editId=p?p.id:null;removed=[];added=!p&&linking&&!admin?[linking]:[];armed=false;
   $('ftitle').textContent=p?'แก้ไขสินค้า':'เพิ่มสินค้าใหม่';
   for(const k in F)$(F[k]).value=vals?.[k]??p?.[k]??'';
   $('ferr').textContent='';$('del').textContent='ลบสินค้านี้';show('del',!!p);
-  drawCodes(p);show('form',1);layout();$('form').scrollIntoView();if(!p&&!vals)$('fname').focus();
+  drawCodes(p);show('form',1);layout();$('form').scrollIntoView();if(!p&&!vals){if(added.length)$('fname').focus();else fstart()}
 }
 function drawCodes(p){const c=$('codes');c.replaceChildren();
   const a=(p?.barcodes||[]).filter(x=>!removed.includes(x));
-  if(!p&&linking&&!admin)c.append(el('p','จะผูกกับบาร์โค้ด '+linking.slice(0,60)));
+  for(const x of added){const r=el('div',null,'row');r.append(el('p','✓ บาร์โค้ด '+x.slice(0,60)),btn('เอาออก',()=>{added=added.filter(y=>y!==x);drawCodes(p)},'sec'));c.append(r)}
   for(const x of a){const r=el('div',null,'row');r.append(btn('เลิกผูก '+x.slice(0,40),()=>{removed.push(x);drawCodes(p)},'sec'));c.append(r)}}
-function closeForm(){show('form',0);layout();draw();if(!admin)top_()}
+function closeForm(){fstop();show('form',0);layout();draw();if(!admin)top_()}
 $('cancel').onclick=closeForm;$('add').onclick=()=>openForm(null);
 $('form').onsubmit=async e=>{e.preventDefault();if(busy)return;
   const d={name:$('fname').value.trim(),unit:$('funit').value.trim(),price:num($('fprice').value),cold:num($('fcold').value),promoQty:num($('fqty').value),promoPrice:num($('fpro').value)};
   const bad=!d.name?'ใส่ชื่อสินค้าก่อน':d.price===null||[d.price,d.cold,d.promoQty,d.promoPrice].some(Number.isNaN)?'ราคาต้องเป็นตัวเลขมากกว่า 0':!d.promoQty!==!d.promoPrice?'โปรต้องใส่ทั้งจำนวนและราคารวม':'';
   if(bad){$('ferr').textContent=bad;return}
-  busy=true;$('save').disabled=true;const old=items.find(x=>x.id===editId);
+  const dup=items.find(x=>x.id!==editId&&(x.barcodes||[]).some(c=>added.includes(c)));if(dup){$('ferr').textContent=`บาร์โค้ดนี้เป็นของ ${dup.name} แล้ว เอาออกก่อนบันทึก`;return}
+  fstop();busy=true;$('save').disabled=true;const old=items.find(x=>x.id===editId);
   const id=editId||'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  d.barcodes=old?(old.barcodes||[]).filter(x=>!removed.includes(x)):linking&&!admin?[linking]:[];d.updatedAt=Date.now();if(old&&old.price!==d.price)d.oldPrice=old.price;
+  d.barcodes=[...(old?.barcodes||[]).filter(x=>!removed.includes(x)),...added];d.updatedAt=Date.now();if(old&&old.price!==d.price)d.oldPrice=old.price;
   try{const ref=db.doc('products/'+id);await(old?ref.update(d):ref.set({...d,sort:items.length+100}));
     const n={...(old||{sort:items.length+100}),...d,id};items=old?items.map(x=>x.id===id?n:x):[...items,n];
     const sold=!old&&!!linking&&!admin;if(sold){linking='';put(id,false,1)}
-    if(old)sync();if(!linking)view=old&&view.id===id?{...view,just:null}:{t:'item',id,sold,cold:false};closeForm();
+    if(old)sync();if(!linking)view=old&&view.id===id?{...view,just:null}:{t:'item',id,sold,cold:false};closeForm();if(admin){$('amsg').textContent=`บันทึก ${d.name} ${baht(d.price)} บาทแล้ว`;scrollTo(0,0)}
   }catch(e){$('ferr').textContent=why(e,'บันทึกไม่สำเร็จ เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง')}
   busy=false;$('save').disabled=false};
 $('del').onclick=async()=>{if(!armed){armed=true;$('del').textContent='แตะอีกครั้งเพื่อลบ';return}
@@ -2923,12 +2953,12 @@ async function connect(){
 function boot(s={}){
   try{const k=JSON.parse(localStorage.getItem('bill'));if(k){bill=k.bill||[];prev=k.prev?.bill?k.prev:null;$('cash').value=k.cash||''}}catch{}
   if(s.view)view=s.view;linking=s.linking||'';$('q').value=s.q||'';$('aq').value=s.aq||'';route();
-  connect().then(()=>{if(s.form){const w=setInterval(()=>{if(!loaded)return;clearInterval(w);const p=items.find(x=>x.id===s.editId);if(p||!s.editId){openForm(p||null,s.form);removed=s.removed||[];drawCodes(p)}},200)}})
+  connect().then(()=>{if(s.form){const w=setInterval(()=>{if(!loaded)return;clearInterval(w);const p=items.find(x=>x.id===s.editId);if(p||!s.editId){openForm(p||null,s.form);removed=s.removed||[];added=s.added||[];drawCodes(p)}},200)}})
    .catch(()=>{$('amsg').textContent=$('msg').textContent='โหลดราคาไม่ได้ ลองรีเฟรชหน้านี้'});
   reader().catch(()=>{});
 }
 const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({view,linking,q:$('q').value,aq:$('aq').value,editId,removed,form:$('form').hidden?null:Object.fromEntries(Object.keys(F).map(k=>[k,$(F[k]).value]))}));
+hot?.snapshot?.(()=>({view,linking,q:$('q').value,aq:$('aq').value,editId,removed,added,form:$('form').hidden?null:Object.fromEntries(Object.keys(F).map(k=>[k,$(F[k]).value]))}));
 hot?.ready?hot.ready(boot):boot(hot?.data??{});
 }
 </script></body></html>
