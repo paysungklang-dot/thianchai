@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="th"><head><meta charset="utf-8">
+<title>เครื่องคิดเลขทอนเงิน</title>
+<meta name="claude:search" content="เครื่องคิดเลขสำหรับขายของหน้าร้าน สแกนบาร์โค้ดสินค้าให้ราคาเข้ารายการเอง หรือพิมพ์ราคาแล้วกดบวก ราคาแต่ละชิ้นค้างอยู่บนใบเสร็จพร้อมยอดรวม แตะปุ่มแบงค์หรือเหรียญที่ลูกค้าจ่ายแล้วบอกเงินทอน พื้นดำ ปุ่มส้ม ใบเสร็จสีขาว ปุ่มแบงค์สีเหมือนธนบัตรไทย Barcode scanner, change calculator, adding machine with paper tape, cash register.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ทอนเงิน">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0BAMAAADP4xsBAAAAD1BMVEUAAAD/2EoXEw/////ymjhsh3bnAAAAwklEQVR42u3Z2wnCQBRF0ZOQAkwLacEGLNwirEDsIDbg40PQIAmJL4i69td8XDbhMHMvM0kAAECX4ras3yJsr6vyc19NTU09F3U1sa7u7xOypv7qfZ0kp/1DE1TW1P9+ZIpa1tRGgaypjQJZU//Uvm5lTU1NDWDGdP6BLUdKD5sk1Wqkaq3zUVNTuyY9yXGXpJE1NbUe0uH+VaVYDHWPC9ukt5PImpr61dM46dm+bEx0amrqV28FZSNrampqagAAMMgZDCATYfYTHN0AAAAASUVORK5CYII=">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#17130f;--soft:#6a625a;--paper:#fff;--orange:#f29a38}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+#tools{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;padding:8px 8px 6px}
+#tools button{height:44px;border-radius:10px;white-space:nowrap;font-size:17px;color:var(--ink);background:#ffd84a}
+#tools #look{background:#f4efe9;box-shadow:inset 0 0 0 1.5px #8b8178}
+#cam{position:relative;flex:1;min-height:104px;margin:0 8px 6px;border-radius:10px;overflow:hidden;background:#17130f;color:#fff}
+#cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#cam .aim{position:absolute;inset:12% 8% 44%;border:3px solid #fff;border-radius:10px;pointer-events:none}
+#cam .aim.hit{border-color:#ffd84a;border-width:6px}
+#say{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:8px;min-height:56px;padding:6px 8px 6px 12px;background:#17130fe0;font-size:16px;line-height:1.25}
+#say p{margin:0;flex:1;overflow-wrap:anywhere}
+#say button,#say label{flex:none;height:44px;padding:0 12px;border-radius:10px;font:500 16px/44px Kanit,Thonburi,sans-serif;background:#fff;color:var(--ink);position:relative;overflow:hidden}
+#say input{position:absolute;inset:0;opacity:0}
+.live #tape,#find:not([hidden])~#tape{display:none}
+#find{flex:1;min-height:104px;display:flex;flex-direction:column;padding:3px 8px 6px;overflow-y:auto}
+#find input{flex:none;width:100%;height:48px;padding:0 12px;border:1.5px solid #8b8178;border-radius:10px;background:#fff;color:var(--ink);font:400 18px Kanit,Thonburi,sans-serif;-webkit-user-select:text;user-select:text}
+#find p{margin:6px 4px;font-size:16px;color:var(--soft)}
+#find ul{list-style:none;margin:0;padding:0}
+#find li button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:4px;background:none;color:var(--ink);font-size:19px;line-height:1.25;text-align:start;border-bottom:1px solid #ece7e1}
+#find li small{display:block;font-size:14px;color:var(--soft)}
+#link button{width:100%;height:48px;margin-top:8px;border-radius:10px;background:var(--ink);font-size:18px}
+#link #qr{background:#ffd84a;color:var(--ink)}
+#tape .name{font-size:18px;line-height:1.25;color:var(--ink);padding:4px 8px 4px 0}
+#tape .name small{font-size:15px;color:var(--soft)}
+#tape .name button{width:auto;height:34px;margin-left:8px;padding:0 10px;border-radius:17px;font-size:15px;font-weight:500;color:var(--ink);box-shadow:inset 0 0 0 1.5px #8b8178}
+#tape .name button[aria-pressed=true]{background:#cfe6ff;box-shadow:inset 0 0 0 1.5px #2464b4}
+html,body{height:100%}
+body{margin:0;background:#000;color:#fff;font:400 17px/1.35 Kanit,"Sukhumvit Set",Thonburi,sans-serif;font-variant-numeric:tabular-nums;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}
+button{font:500 24px/1 Kanit,"Sukhumvit Set",Thonburi,sans-serif;border:0;color:#fff;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:0}
+button:active{filter:brightness(1.35)}
+button:focus-visible{outline:3px solid #6db3ff;outline-offset:2px}
+#app{height:100dvh;min-height:540px;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr);gap:10px;padding:10px;max-width:620px;margin:auto}
+#paper{background:var(--paper);color:var(--ink);border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
+#tape{flex:1;overflow-y:auto;list-style:none;margin:0;padding:4px 6px 4px 16px;overscroll-behavior:contain}
+#tape li{display:grid;grid-template-columns:26px minmax(0,1fr) auto 44px;align-items:center;min-height:40px;border-bottom:1px solid #ece7e1;font-size:22px}
+#tape i{font-style:normal;font-size:15px;color:var(--soft)}
+#tape span{font-size:17px;color:var(--soft);overflow-wrap:anywhere}
+#tape b{font-weight:500}
+#tape button{height:40px;width:44px;background:none;color:var(--soft);font-size:22px;font-weight:400}
+#tape .now{background:#fff1dc;margin-left:-16px;padding-left:16px;border:0}
+#tape .now b{font-weight:600}
+#tape .hint{display:block;border:0;color:var(--soft);font-size:17px;padding:10px 10px 0 0}
+#sum{display:grid;grid-template-columns:1fr 1fr;border-top:2px dashed #cfc7be}
+#sum div{padding:6px 16px}
+#sum small{display:block;font-size:16px}
+#sum strong{display:block;font-weight:600;line-height:1.1;font-size:42px;white-space:nowrap}
+#sum .m{font-size:32px}#sum .s{font-size:23px;line-height:46px}
+#cb.ok{background:#ffd84a}#cb.lack{background:#ffd9d2;color:#8f1407}
+#pay{display:flex;align-items:center;gap:10px;min-height:56px;padding:6px 8px 6px 16px;background:#f4efe9;font-size:15px;line-height:1.3}
+#pay p{margin:0;flex:1}
+#pay button{flex:none;height:44px;padding:0 14px;border-radius:10px;font-size:17px;background:var(--ink)}
+#pay #unpay{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px #8b8178}
+#keys,#cash{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+#cash{margin-bottom:10px}
+#cash button{height:44px;border-radius:8px;font-size:20px}
+#cash .coin{border-radius:22px;background:#c9ccd1;color:#17130f}
+#keys button{height:clamp(44px,7.2dvh,76px);border-radius:38px;background:#333;font-size:28px}
+#keys .g{background:#5e5e5e}#keys .o{line-height:.6;background:var(--orange);color:#17130f;font-size:38px}
+#keys [data-k="+"]{grid-area:3/5/5/6;height:auto;font-size:48px}
+@media(min-width:700px) and (orientation:landscape),(min-width:1000px){
+#app{max-width:1400px;min-height:360px;grid-template:minmax(0,1fr)/minmax(0,5fr) minmax(0,7fr);gap:18px;padding:18px}
+#pad{display:flex;flex-direction:column}
+#cash{gap:12px;margin-bottom:18px}#cash button{height:clamp(44px,9dvh,72px);font-size:24px}#cash .coin{border-radius:36px}
+#keys{flex:1;gap:12px;grid-auto-rows:minmax(0,1fr)}#keys button{height:auto;min-height:44px;font-size:36px;border-radius:60px}#keys .o{font-size:52px}
+}
+@media(min-width:700px) and (min-height:600px){
+#tape li{min-height:52px;font-size:28px;grid-template-columns:34px minmax(0,1fr) auto 48px}#tape span{font-size:21px}
+#sum strong{font-size:60px}#sum .m{font-size:42px}#sum .s{font-size:28px;line-height:66px}#sum small{font-size:19px}#pay{min-height:76px;font-size:17px}
+}
+@media(min-width:620px) and (orientation:portrait){#app{max-width:none;padding:18px}#cash button{height:64px;font-size:26px}#cash .coin{border-radius:32px}}
+@media(min-width:700px) and (min-height:600px){.live #tape{display:block}#cam{flex:none;height:clamp(200px,34dvh,300px)}#tape .name{font-size:22px}#tools button{height:52px;font-size:21px}}
+@media(max-height:620px){#tools{padding:6px 6px 4px}#tools button{height:40px;font-size:15px}#cam:not([hidden])~#pay,#find:not([hidden])~#pay{display:none}}
+@media(max-height:620px) and (orientation:portrait){#cash button{height:38px}#keys button{height:42px}#keys,#cash{gap:6px}#cash{margin-bottom:8px}}
+</style></head><body>
+<h1>เครื่องคิดเลขทอนเงิน</h1>
+<div id="app">
+<section id="paper" aria-label="รายการและยอดเงิน">
+<div id="tools"><button id="scan">สแกนสินค้า</button><button id="look">ค้นหา / พิมพ์เลข</button></div>
+<div id="cam" hidden><video id="video" playsinline muted></video><div class="aim" id="aim"></div><div id="say"><p id="note" role="status"></p><button id="more" hidden>+1 อีกชิ้น</button><label id="photo" hidden>ถ่ายรูปแทน<input id="shot" type="file" accept="image/*" capture="environment" aria-label="ถ่ายรูปบาร์โค้ด"></label></div></div>
+<div id="find" hidden>
+<div id="link" hidden><p id="linkmsg" role="status"></p><button id="qr">ส่อง QR เชื่อมเครื่อง</button><p>หรือวางกุญแจร้าน</p><input id="shopkey" type="password" autocomplete="off" spellcheck="false" aria-label="กุญแจร้าน"><button id="keysave">ใช้กุญแจนี้</button></div>
+<div id="search" hidden><input id="q" type="search" autocomplete="off" enterkeyhint="done" placeholder="ชื่อ หรือเลขใต้บาร์โค้ด" aria-label="ค้นหาชื่อหรือเลขใต้บาร์โค้ด"><p id="qmsg" role="status"></p><ul id="list"></ul></div>
+</div>
+<ol id="tape"></ol>
+<div id="sum"><div><small id="cnt">รวม</small><strong id="tot">0</strong></div><div id="cb" aria-live="polite"><small id="cl">เงินทอน</small><strong id="chg">–</strong></div></div>
+<div id="pay"><p id="msg"></p><button id="unpay" hidden aria-label="ลบเงินที่รับใบล่าสุด">แก้</button><button id="next" hidden>คนถัดไป</button></div>
+</section>
+<section id="pad" aria-label="ปุ่มกด"><div id="cash"></div><div id="keys"></div></section>
+</div>
+<script>
+// The shop's data for the GitHub copy of the page: prices in prices.json, sales in
+// days/<day>~<device>.json, both in a private repository named <site repo>-data.
+// Every device needs the shop key (a fine-grained token with Contents: read and write on
+// that one repository). It arrives once, typed in or in the link's #key=..., and stays on
+// the device. The object returned has the same shape as the part of Claude's db the page uses.
+self.githubStore = () => {
+  const host = location.hostname, seg = location.pathname.split('/')[1] || '';
+  const owner = self.SHOP_REPO?.owner || (host.endsWith('.github.io') ? host.split('.')[0] : '');
+  const repo = self.SHOP_REPO?.repo || (seg || host) + '-data';
+  if (!owner) return null;
+  const API = `https://api.github.com/repos/${owner}/${repo}/contents`;
+  const load = k => { try { return localStorage.getItem(k) } catch { return null } };
+  const save = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} };
+  let key = load('shop-key') || '', from = '', queue = Promise.resolve();
+  const files = new Map(), shas = new Map(), on = {}; // file path -> {rev, ...}
+  try { files.set('prices.json', JSON.parse(load('shop-prices'))) } catch {}
+  if (!files.get('prices.json')) files.delete('prices.json');
+  if (location.hash.startsWith('#key=')) { key = decodeURIComponent(location.hash.slice(5)); save('shop-key', key); history.replaceState(null, '', location.pathname) }
+
+  const call = (path, more = {}) => fetch(`${API}/${path}`, { cache: 'no-store', ...more, headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + key } });
+  const failed = r => Object.assign(new Error('GitHub ' + r.status), { status: r.status, code: r.status === 401 || r.status === 403 ? 'bad-key' : 'failed' });
+  const decode = b => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0))));
+  const encode = o => { let s = ''; for (const b of new TextEncoder().encode(JSON.stringify(o, null, 1))) s += String.fromCharCode(b); return btoa(s) };
+  const plain = x => x && typeof x === 'object' && !Array.isArray(x);
+  const merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = plain(b[k]) && plain(o[k]) ? merge(o[k], b[k]) : b[k]; return o };
+  const snap = (id, d) => ({ id, data: () => d });
+  const emit = c => {
+    const p = files.get('prices.json');
+    if (c === 'products') { if (p) on.products?.({ docs: Object.entries(p.products).map(([id, d]) => snap(id, d)), metadata: { fromCache: false } }) }
+    else on.days?.({ docs: [...files].filter(([f]) => f.startsWith('days/')).map(([f, d]) => snap(f.slice(5, -5), d)), metadata: { fromCache: false } });
+  };
+  // rev only grows, so an older cached copy never replaces a newer one
+  const accept = (f, s) => {
+    if (files.has(f) && s.rev <= files.get(f).rev) return;
+    files.set(f, s); if (f === 'prices.json') save('shop-prices', JSON.stringify(s)); emit(f === 'prices.json' ? 'products' : 'days');
+  };
+  async function read(f) {
+    const r = await call(f); if (r.status === 404) return null; if (!r.ok) throw failed(r);
+    const j = await r.json(); return { sha: j.sha, state: decode(j.content) };
+  }
+  async function refresh() {
+    if (!key) return;
+    if (on.products) try { const p = await read('prices.json'); if (p) accept('prices.json', p.state); else throw 0 } catch (e) { if (!files.has('prices.json')) on.productsError?.(e) }
+    if (on.days) try {
+      const r = await call('days'); if (r.status !== 404 && !r.ok) throw failed(r);
+      const list = r.ok ? await r.json() : [];
+      await Promise.all(list.filter(x => x.name.endsWith('.json') && x.name >= from && shas.get(x.name) !== x.sha).map(async x => {
+        const d = await read('days/' + x.name); if (d) { accept('days/' + x.name, d.state); shas.set(x.name, d.sha) }
+      }));
+      emit('days');
+    } catch (e) { on.daysError?.(e) }
+  }
+  // one write at a time; on a clash with another device, reread and apply again
+  const change = (f, edit, message) => queue = queue.catch(() => {}).then(async () => {
+    if (!key) throw Object.assign(new Error('no key'), { code: 'no-key' });
+    for (let n = 0; n < 5; n++) {
+      const now = await read(f), next = edit(now?.state);
+      next.rev = Math.max((now?.state.rev || 0) + 1, Date.now());
+      const r = await call(f, { method: 'PUT', body: JSON.stringify({ message, content: encode(next), ...(now && { sha: now.sha }) }) });
+      if (r.ok) { accept(f, next); return }
+      if (r.status !== 409 && r.status !== 422) throw failed(r);
+      await new Promise(go => setTimeout(go, 300 * (n + 1)));
+    }
+    throw new Error('busy');
+  });
+  setInterval(() => document.hidden || refresh(), 30000);
+  document.addEventListener('visibilitychange', () => document.hidden || refresh());
+  return {
+    github: true,
+    get hasKey() { return !!key },
+    deviceLink: () => `${location.origin}${location.pathname}#key=${encodeURIComponent(key)}`,
+    async setKey(k) {
+      const old = key; key = k.trim();
+      if (key) try { if (!await read('prices.json')) throw Object.assign(new Error('no prices'), { code: 'no-file' }) } catch (e) { key = old; throw e }
+      save('shop-key', key || null); if (key) refresh(); else save('shop-prices', null);
+    },
+    collection: c => ({
+      where(field, op, v) { from = v; return this },
+      onSnapshot(cb, err) { on[c] = cb; on[c + 'Error'] = err; emit(c); refresh() },
+    }),
+    doc(path) {
+      const [c, id] = path.split('/'), f = c === 'products' ? 'prices.json' : `days/${id}.json`;
+      const edit = c === 'products'
+        ? fn => change(f, s => { if (!s) throw new Error('no prices'); const p = { ...s.products }; fn(p); return { ...s, products: p } }, 'Update prices')
+        : fn => change(f, s => { const p = { [id]: s }; fn(p); return p[id] }, 'Record sales');
+      return {
+        set: d => edit(p => { p[id] = d }),
+        update: d => edit(p => { if (!p[id]) throw new Error('gone'); p[id] = merge(p[id], d) }),
+        delete: () => edit(p => { delete p[id] }),
+        async get() { const p = await read(f); const d = c === 'products' ? p?.state.products[id] : p?.state; return { id, exists: !!d, data: () => d } },
+      };
+    },
+  };
+};
+</script>
+<script>{
+const $=i=>document.getElementById(i),KEY='change-calc-1';
+// ทุกจำนวนเงินคิดเป็นสตางค์ (จำนวนเต็ม) กันทศนิยมเพี้ยน
+const blank=()=>({items:[],cur:'',neg:false,paid:[],tag:null});
+let st=blank(),last=null,note='';
+const fmt=s=>(s<0?'−':'')+(Math.abs(s)/100).toLocaleString('en-US',{minimumFractionDigits:s%100?2:0,maximumFractionDigits:2});
+const show2=e=>e.replace(/[×÷]/g,' $& ');
+const calc=e=>{ // คูณหารจากซ้ายไปขวา
+  const t=e.replace(/[×÷]$/,'').split(/([×÷])/);let v=+t[0]||0;
+  for(let i=1;i<t.length;i+=2){const n=+t[i+1]||0;v=t[i]==='×'?v*n:n?v/n:NaN}
+  return Math.round((v+Number.EPSILON)*100)};
+// รายการที่สแกน: {p:สินค้า, qty, cold, neg} รายการที่พิมพ์: {e:'12×3', neg}
+const unit=x=>x.cold&&x.p.cold?x.p.cold:x.p.price;
+const goods=x=>{const p=x.p,k=!x.cold&&p.promoQty&&p.promoPrice?Math.floor(x.qty/p.promoQty):0; // โปรใช้กับแบบไม่แช่ เหมือนเว็บร้าน
+  return Math.round((k*(p.promoPrice||0)+(x.qty-k*(p.promoQty||0))*unit(x))*100)};
+const val=x=>x.p?goods(x):calc(x.e);
+const amt=x=>(x.neg?-1:1)*val(x);
+// กด × ต่อจากของที่สแกน = เปลี่ยนจำนวน โดยยังจำชื่อและโปรไว้
+const tagged=()=>{const t=st.tag;if(!t)return null;const u=unit(t)+'×';if(st.cur===String(unit(t)))return{...t,qty:1};
+  if(!st.cur.startsWith(u))return null;const n=st.cur.slice(u.length);return n===''?t:/^\d+$/.test(n)?{...t,qty:+n}:null};
+const curVal=()=>{const t=tagged();return t?goods(t):calc(st.cur)};
+const total=()=>st.items.reduce((a,x)=>a+amt(x),0)+(st.cur?(st.neg?-1:1)*(curVal()||0):0);
+const commit=()=>{
+  if(!st.cur)return true;
+  const v=curVal(),t=tagged();
+  if(Number.isNaN(v)){note='หารด้วยศูนย์ไม่ได้';return false}
+  if(v)st.items.push(t?{...t,neg:st.neg}:{e:st.cur.replace(/[×÷]$/,'').replace(/\.$/,''),neg:st.neg});
+  st.cur='';st.neg=false;st.tag=null;return true};
+const clear=()=>{if(st.items.length||st.cur||st.paid.length)last=st;st=blank()};
+const press=k=>{
+  note='';
+  if(/^(\d|00)$/.test(k)){
+    let [,head,n]=st.cur.match(/^(.*[×÷])?(.*)$/);head=head||'';
+    for(const d of k){if(n==='0')n='';if(n.includes('.')?n.split('.')[1].length<2:n.length<6)n+=d}
+    if(n==='00')n='0';
+    if(head.length<20)st.cur=head+n;
+  }else if(k==='.'){
+    const n=st.cur.split(/[×÷]/).pop();if(!n.includes('.'))st.cur+=n?'.':'0.';
+  }else if(k==='×'||k==='÷'){
+    if(!st.cur&&st.items.length){const x=st.items.pop();st.neg=x.neg;if(x.p&&k==='×'){st.tag=x;st.cur=String(unit(x))}else st.cur=x.p?String(goods(x)/100):x.e}
+    if(st.cur)st.cur=st.cur.replace(/[×÷.]$/,'')+k;
+  }else if(k==='+'||k==='−'){if(commit())st.neg=k==='−'}
+  else if(k==='=')commit();
+  else if(k==='AC')clear();
+  else if(k==='⌫'){
+    if(st.cur)st.cur=st.cur.slice(0,-1);
+    else if(st.neg)st.neg=false;
+    else if(st.items.length){const x=st.items.at(-1);if(x.p&&x.qty>1)x.qty--;else{st.items.pop();if(!x.p){st.cur=x.e;st.neg=x.neg}}}
+  }
+  draw()};
+const pay=v=>{note='';if(!commit())return draw();if(total()<=0){note='ใส่ราคาสินค้าก่อน แล้วค่อยแตะเงินที่รับมา';return draw()}
+  if(v)st.paid.push(v);else st.paid=[total()];stopCam();show('find',0);draw()};
+const MONEY=[1000,500,100,50,20,10,5,2,1];
+const split=s=>{const o=[];for(const m of [...MONEY,.5,.25]){const n=Math.floor(s/(m*100));if(n){o.push((m<1?m*100+' สต.':m.toLocaleString('en-US'))+(n>1?`×${n}`:''));s-=n*m*100}}return o.join(' + ')};
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+const big=(e,t)=>{e.textContent=t;e.className=t.length>9?'s':t.length>5?'m':''};
+const show=(i,v)=>$(i).hidden=!v;
+const goodsRow=(li,x,i)=>{const n=li.children[1],[,,b,d]=li.children;n.className='name';n.textContent=x.p.name;
+  const promo=!x.cold&&x.p.promoQty&&x.qty>=x.p.promoQty;
+  if(x.qty>1)n.append(el('br'),el('small',`${fmt(unit(x)*100)} × ${x.qty}`+(promo?` · โปร ${x.p.promoQty} ชิ้น ${fmt(x.p.promoPrice*100)}`:'')));
+  if(x.p.cold){const c=el('button',`แช่เย็น ${fmt(x.p.cold*100)}`);c.setAttribute('aria-pressed',!!x.cold);c.onclick=()=>{x.cold=!x.cold;note='';draw()};n.append(c)}
+  b.textContent=fmt(amt(x));d.setAttribute('aria-label',`ลบ ${x.p.name}`)};
+let len=0;
+const draw=()=>{
+  const T=total(),P=st.paid.reduce((a,b)=>a+b,0),tape=$('tape');
+  tape.replaceChildren();
+  const row=(i,e,neg,now)=>{const li=el('li',null,now?'now':''),v=calc(e)||0,b=el('b',now&&!/[×÷]/.test(e)?(neg?'−':'')+(e||'0'):fmt(neg?-v:v));
+    li.append(el('i',i+1),el('span',/[×÷]/.test(e)?show2(e):''),b);
+    if(!now){const d=el('button','×');d.setAttribute('aria-label',`ลบรายการที่ ${i+1} ราคา ${fmt(v)}`);d.onclick=()=>{st.items.splice(i,1);note='';draw()};li.append(d)}
+    tape.append(li);return li};
+  st.items.forEach((x,i)=>{const li=row(i,x.p?'':x.e,x.neg);if(x.p)goodsRow(li,x,i)});
+  if(st.cur||st.neg){const li=row(st.items.length,st.cur,st.neg,true),t=tagged();if(t){li.children[1].textContent=t.p.name+' '+show2(st.cur);li.children[2].textContent=fmt((st.neg?-1:1)*goods(t))}}
+  const n=tape.children.length;
+  if(!n)tape.append(el('li','สแกนสินค้า หรือพิมพ์ราคาแล้วกด + ทุกชิ้นจะเรียงอยู่ตรงนี้','hint'));
+    $('cnt').textContent=n?`รวม ${n} รายการ`:'รวม';big($('tot'),fmt(T));
+  const d=P-T,paid=P>0;
+  $('cb').className=paid?(d<0?'lack':'ok'):'';
+  $('cl').textContent=paid&&d<0?'ยังขาด':'เงินทอน';big($('chg'),paid?fmt(Math.abs(d)):'–');
+  const got=paid?'รับมา '+st.paid.map(fmt).join(' + ')+(st.paid.length>1?' = '+fmt(P):''):'';
+  $('msg').textContent=note||(paid?got+(d>0?' · ทอนด้วย '+split(d):d?'':' · พอดี ไม่ต้องทอน'):n?'แตะเงินที่ลูกค้าจ่าย แตะหลายใบได้':last?'เริ่มบิลใหม่แล้ว':'');
+  $('unpay').hidden=!paid;
+  $('next').hidden=!(paid&&d>=0)&&!(last&&!n);
+  $('next').textContent=n?'คนถัดไป':'เรียกบิลก่อนหน้า';
+  if(n>=len)tape.scrollTop=tape.scrollHeight;len=n;
+  try{localStorage.setItem(KEY,JSON.stringify({st,last}))}catch{}
+};
+$('next').onclick=()=>{note='';again();if(st.items.length||st.cur)clear();else if(last){st=last;last=null}draw()};
+$('unpay').onclick=()=>{note='';st.paid.pop();draw()};
+const NOTE={1000:'#77716c',500:'#7a4aa5',100:'#c4302b',50:'#2464b4',20:'#23804a'};
+for(const m of MONEY){const b=el('button',m.toLocaleString('en-US'),m<20?'coin':'');if(NOTE[m])b.style.background=NOTE[m];b.setAttribute('aria-label',`รับ${m<20?'เหรียญ':'แบงค์'} ${m} บาท`);b.onclick=()=>pay(m*100);$('cash').append(b)}
+{const b=el('button','พอดี');b.style.cssText='background:#fff;color:#17130f';b.onclick=()=>pay(0);$('cash').append(b)}
+const NAME={'⌫':'ลบทีละตัว','AC':'ล้างทั้งหมด','×':'คูณ','÷':'หาร','−':'ลบ','+':'บวก','=':'เท่ากับ'};
+for(const k of ['7','8','9','⌫','÷','4','5','6','AC','×','1','2','3','−','+','00','0','.','=']){
+  const b=el('button',k,'÷×−+='.includes(k)?'o':k==='⌫'||k==='AC'?'g':'');b.dataset.k=k;if(NAME[k])b.setAttribute('aria-label',NAME[k]);b.onclick=()=>press(k);$('keys').append(b)}
+addEventListener('keydown',e=>{if(e.target.matches?.('input')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key==='Enter'&&e.target.closest?.('button')&&e.target.matches(':focus-visible'))return;
+  const k={'*':'×','/':'÷','-':'−',Enter:'=',Backspace:'⌫',Escape:'AC'}[e.key]||e.key;
+  if(/^([\d.+=×÷−⌫]|AC)$/.test(k)){e.preventDefault();press(k)}});
+// ---- ราคาจากร้าน ใช้ข้อมูลและกุญแจร้านชุดเดียวกับเว็บสแกน อ่านอย่างเดียว ไม่บันทึกยอดขาย
+const store=self.githubStore?.();
+let shop=[],loaded=false,shopErr='';
+store?.collection('products').onSnapshot(s=>{shop=s.docs.map(d=>({id:d.id,...d.data()})).filter(p=>p.price>0);loaded=true;shopErr='';if(!$('find').hidden)openFind()},
+  e=>{shopErr=e.code==='bad-key'?'กุญแจร้านใช้ไม่ได้หรือหมดอายุ':'โหลดราคาร้านไม่ได้ เช็กอินเทอร์เน็ต';if(!$('find').hidden)openFind()});
+const addGoods=p=>{note='';if(!commit()){draw();return null}
+  const {id,name,price,cold,promoQty,promoPrice}=p,neg=st.neg;st.neg=false;
+  let x=st.items.find(x=>x.p?.id===id&&!x.cold&&x.neg===neg&&x.p.price===price);
+  if(x)x.qty++;else st.items.push(x={p:{id,name,price,cold,promoQty,promoPrice},qty:1,cold:false,neg});
+  draw();return x};
+
+// ---- ค้นหา / พิมพ์เลข / เชื่อมเครื่อง
+const openFind=()=>{stopCam();show('find',1);const ok=store?.hasKey;show('link',!ok);show('search',ok);
+  if(!ok){$('linkmsg').textContent=store?'เครื่องนี้ยังไม่ได้เชื่อมกับราคาร้าน เปิดเว็บร้านบนเครื่องที่ใช้อยู่ ไปที่หลังบ้าน กด “เปิด QR ให้มือถือสแกน” แล้วส่องด้วยปุ่มนี้':'สแกนและค้นหาใช้ได้เมื่อเปิดจากเว็บร้านบน GitHub';for(const i of ['qr','shopkey','keysave'])$(i).disabled=!store}
+  drawList()};
+const drawList=()=>{const q=$('q').value.trim().toLowerCase(),dig=q.replace(/[๐-๙]/g,d=>d.charCodeAt(0)-3664).replace(/[\s-]/g,'');
+  const hits=!q?shop:shop.filter(p=>p.name.toLowerCase().includes(q)||/^\d{3,}$/.test(dig)&&(p.barcodes||[]).some(b=>b.includes(dig)));
+  $('qmsg').textContent=!loaded?(shopErr||'กำลังโหลดราคา…'):!hits.length?'ไม่เจอในร้าน พิมพ์ราคาเองที่ปุ่มตัวเลขได้เลย':q?'':'แตะชื่อเพื่อใส่ราคา';
+  $('list').replaceChildren(...hits.slice(0,60).map(p=>{const li=el('li'),b=el('button'),n=el('span',p.name),c=/^\d{3,}$/.test(dig)&&(p.barcodes||[]).find(b=>b.includes(dig));
+    if(c)n.append(el('small',c));b.append(n,el('b',fmt(p.price*100)));b.onclick=()=>{$('q').value='';show('find',0);addGoods(p)};li.append(b);return li}));return hits};
+$('look').onclick=()=>{if(!$('find').hidden)return show('find',0);openFind();if(store?.hasKey)$('q').focus()};
+$('q').oninput=drawList;
+$('q').onkeydown=e=>{if(e.key!=='Enter')return;const h=$('q').value.trim()?drawList():[];if(h.length===1){$('q').value='';show('find',0);addGoods(h[0])}$('q').blur()};
+const useKey=async k=>{$('linkmsg').textContent='กำลังตรวจกุญแจ…';
+  try{await store.setKey(k);$('shopkey').value='';return true}
+  catch(e){$('linkmsg').textContent=e.code==='bad-key'?'กุญแจนี้ใช้ไม่ได้หรือหมดอายุ':e.code==='no-file'?'กุญแจนี้ไม่ใช่ของร้านนี้':'ตรวจกุญแจไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่';return false}};
+$('keysave').onclick=async()=>{const k=$('shopkey').value.trim();if(k&&await useKey(k))openFind()};
+
+// ---- กล้อง: ตัวอ่านโหลดครั้งแรกตอนกดสแกน เครื่องคิดเลขจึงเปิดไว
+const ZX='https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.0/dist/';
+let ready=null;
+const reader=()=>ready??=(async()=>{
+  const wasm=fetch(ZX+'reader/zxing_reader.wasm',{integrity:'sha384-qwuxRkzkmAAHtxoljvOQybjoyUdMlcrcHE7lxY12SJdWycrLSb1PufvHwFk97YwE'}).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()});
+  const js=new Promise((ok,no)=>{const s=el('script');s.src=ZX+'iife/reader/index.js';s.crossOrigin='anonymous';s.integrity='sha384-D5dZN6BVPgoPk6e+IpUhNDZ+6Dk3LZdimI0eIurOGIW5dR+lccPewYK12xLoR2rw';s.onload=ok;s.onerror=no;document.head.append(s)});
+  const [b]=await Promise.all([wasm,js]);await ZXingWASM.prepareZXingModule({overrides:{wasmBinary:b},fireImmediately:true})})().catch(e=>{ready=null;throw e});
+const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+// part=1 ทั้งภาพ, part<1 เฉพาะกลางภาพที่ความละเอียดเต็ม ช่วยกล้องที่ไม่ชัด
+const pixels=(src,w,h,max,part=1)=>{const a=w*part,b=h*part,k=Math.min(1,max/Math.max(a,b));cv.width=Math.round(a*k);cv.height=Math.round(b*k);cx.drawImage(src,(w-a)/2,(h-b)/2,a,b,0,0,cv.width,cv.height);return cx.getImageData(0,0,cv.width,cv.height)};
+const decode=async img=>{await reader();
+  const o=(await ZXingWASM.readBarcodes(img,{formats:['EAN13','EAN8','UPCA','UPCE','Code128','QRCode'],tryHarder:true,tryInvert:false,maxNumberOfSymbols:1})).find(x=>x.isValid&&x.text);
+  return !o?'':/^\d{12}$/.test(o.text)&&/UPC|EAN/i.test(o.format)?'0'+o.text:o.text.trim()};
+let stream=null,run=0,cand='',lastCode='',hit=null,audio=null,flash=0;
+const again=()=>{cand=lastCode='';hit=null;show('more',0);if(stream)$('note').textContent=HINT()};
+const HINT=()=>store?.hasKey?'ส่องบาร์โค้ดให้อยู่ในกรอบ ห่าง 15–20 ซม.':'ส่อง QR เชื่อมเครื่องจากหลังบ้านของเว็บร้าน';
+const beep=f=>{try{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=.12;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.1)}catch{}
+  $('aim').classList.add('hit');clearTimeout(flash);flash=setTimeout(()=>$('aim').classList.remove('hit'),350)};
+const told=()=>{$('note').textContent=`${hit.p.name} ${fmt(unit(hit)*100)} บาท`+(hit.qty>1?` × ${hit.qty}`:'')+' ใส่แล้ว';show('more',1)};
+async function found(code){
+  const k=code.match(/#key=(.+)$/);
+  if(k){let v=k[1];try{v=decodeURIComponent(v)}catch{}
+    beep(1500);if(await useKey(v)){$('note').textContent='เชื่อมกับร้านแล้ว สแกนสินค้าได้เลย'}else $('note').textContent=$('linkmsg').textContent;return}
+  if(!store?.hasKey){$('note').textContent=HINT();return}
+  if(!loaded){lastCode='';$('note').textContent=shopErr||'กำลังโหลดราคา รอสักครู่';return}
+  const p=shop.find(x=>(x.barcodes||[]).includes(code));
+  if(p){hit=addGoods(p);if(hit){beep(1500);told()}else{lastCode='';$('note').textContent=note}}
+  else{hit=null;show('more',0);beep(500);$('note').textContent=`ยังไม่มีสินค้านี้ในร้าน (${code.slice(0,20)}) พิมพ์ราคาเองแล้วกด + ได้เลย`}
+}
+$('more').onclick=()=>{if(!hit||!st.items.includes(hit))return again();hit.qty++;beep(1500);told();draw()};
+function stopCam(){run++;stream?.getTracks().forEach(t=>t.stop());stream=null;$('video').srcObject=null;show('cam',0);document.body.classList.remove('live');$('scan').textContent='สแกนสินค้า'}
+async function startCam(){
+  if(!store)return openFind();
+  try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}
+  show('find',0);show('cam',1);show('photo',0);show('aim',1);document.body.classList.add('live');$('scan').textContent='ปิดกล้อง';again();$('note').textContent='กำลังเปิดกล้อง…';
+  const id=++run;
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw new Error;
+    const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    if(id!==run){s.getTracks().forEach(t=>t.stop());return}
+    stream=s;const v=$('video');v.srcObject=s;await v.play();s.getVideoTracks()[0].onended=stopCam;
+  }catch{if(id===run){show('aim',0);show('photo',1);$('note').textContent='เปิดกล้องไม่ได้ กดอนุญาตกล้องให้เว็บนี้ หรือถ่ายรูปแทน'}return}
+  $('note').textContent='กำลังเตรียมตัวอ่าน…';
+  try{await reader()}catch{if(id===run)$('note').textContent='โหลดตัวอ่านไม่ได้ เช็กอินเทอร์เน็ต แล้วปิดและเปิดกล้องใหม่';return}
+  if(id!==run)return;$('note').textContent=HINT();
+  for(let n=0,bad=0;id===run;n++){const v=$('video');
+    if(v.videoWidth&&!document.hidden)try{
+      const c=await decode(n%2?pixels(v,v.videoWidth,v.videoHeight,1280,.6):pixels(v,v.videoWidth,v.videoHeight,1280));bad=0;
+      if(id!==run)return;
+      // อ่านได้เหมือนกันสองครั้งก่อนเชื่อ ของชิ้นเดิมไม่นับซ้ำเอง ต้องกด +1 กันคิดเงินเกิน
+      if(c){if(c===cand&&c!==lastCode){lastCode=c;await found(c)}cand=c}
+    }catch{if(++bad>5){$('note').textContent='ตัวอ่านมีปัญหา ปิดแล้วเปิดกล้องใหม่';return}}
+    await new Promise(r=>setTimeout(r,100))}
+}
+$('scan').onclick=()=>$('cam').hidden?startCam():stopCam();$('qr').onclick=startCam;
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)stopCam()});
+$('shot').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('note').textContent='กำลังอ่านรูป…';
+  const u=URL.createObjectURL(f);try{const im=new Image;im.src=u;await im.decode();let c='';
+    for(const [m,p] of [[1600,1],[2600,1],[1600,.6],[900,1]]){c=await decode(pixels(im,im.naturalWidth,im.naturalHeight,m,p));if(c)break}
+    if(c)await found(c);else $('note').textContent='อ่านไม่เจอ ลองถ่ายใกล้ขึ้น หรือกดค้นหาแล้วพิมพ์เลข'}catch{$('note').textContent='เปิดรูปนี้ไม่ได้ ลองใหม่'}
+  URL.revokeObjectURL(u)};
+const start=d=>{let s=d&&d.st?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
+  if(s?.st?.items&&s.st.paid){st={...blank(),...s.st};last=s.last||null}draw()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({st,last}));
+hot?.ready?hot.ready(start):start(hot?.data);
+}</script></body></html>
