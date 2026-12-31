@@ -15,7 +15,7 @@
 #tools #look{background:#f4efe9;box-shadow:inset 0 0 0 1.5px #8b8178}
 #cam{position:relative;flex:1;min-height:104px;margin:0 8px 6px;border-radius:10px;overflow:hidden;background:#17130f;color:#fff}
 #cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#cam .aim{position:absolute;inset:12% 8% 44%;border:3px solid #fff;border-radius:10px;pointer-events:none}
+#cam .aim{position:absolute;left:6%;right:6%;top:calc(50% - 28px);height:min(90px,calc(100% - 64px));transform:translateY(-50%);box-shadow:0 0 0 999px #0006;border:3px solid #fff;border-radius:10px;pointer-events:none}
 #cam .aim.hit{border-color:#ffd84a;border-width:6px}
 #say{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:8px;min-height:56px;padding:6px 8px 6px 12px;background:#17130fe0;font-size:16px;line-height:1.25}
 #say p{margin:0;flex:1;overflow-wrap:anywhere}
@@ -333,9 +333,28 @@ const pixels=(src,w,h,max,part=1)=>{const a=w*part,b=h*part,k=Math.min(1,max/Mat
 const decode=async img=>{await reader();
   const o=(await ZXingWASM.readBarcodes(img,{formats:['EAN13','EAN8','UPCA','UPCE','Code128','QRCode'],tryHarder:true,tryInvert:false,maxNumberOfSymbols:1})).find(x=>x.isValid&&x.text);
   return !o?'':/^\d{12}$/.test(o.text)&&/UPC|EAN/i.test(o.format)?'0'+o.text:o.text.trim()};
+// อ่านตัวเลขใต้บาร์โค้ดในกรอบ สำหรับกล้องที่อ่านเส้นไม่ออก ใช้ digits.js ตัวเดียวกับเว็บร้าน โหลดไม่ได้ก็ยังอ่านเส้นได้
+let dig=null;
+const digits=()=>dig??=new Promise(ok=>{const s=el('script');s.src='digits.js';s.onload=()=>ok(true);s.onerror=()=>{dig=null;s.remove();ok(false)};document.head.append(s)});
+const STEPS=[0,-.045,.045,-.022,.022];
+const strip=(v,s)=>{if(!self.DIGITS)return '';
+  const r=v.getBoundingClientRect(),a=$('aim').getBoundingClientRect(),k=Math.max(r.width/v.videoWidth,r.height/v.videoHeight);if(!a.width)return '';
+  const x=(a.left-r.left-(r.width-v.videoWidth*k)/2)/k,y=(a.top+a.height/2-r.top-(r.height-v.videoHeight*k)/2)/k,w=a.width/k,h=w*.15;
+  const d=DIGITS.read(v,x,y-h/2+STEPS[s.i%STEPS.length]*w,w,h).text;if(!d){s.i++;return ''}
+  s.n=d===s.text?s.n+1:1;s.text=d;return s.n>1||shop.some(p=>(p.barcodes||[]).includes(d))?d:''};
+// ในรูปถ่าย ตัวเลขอยู่ตรงไหนก็ได้ ต้องอ่านตรงกันสองแถบ
+const stripPhoto=async im=>{if(!await digits())return '';const W=im.naturalWidth,H=im.naturalHeight,hits=new Map();
+  for(const f of [.92,.6,.4])for(const c of f>.9?[.5]:[.5,.35,.65]){const w=W*f,h=w*.15;
+    for(let y=0;y+h<=H;y+=h*.3){const d=DIGITS.read(im,W*c-w/2,y,w,h).text;if(d){const n=(hits.get(d)||0)+1;if(n>1)return d;hits.set(d,n)}await new Promise(r=>setTimeout(r))}}
+  return ''};
+// ขยายสองเท่า ให้ถือห่างขึ้นได้ เพราะกล้องบางรุ่นโฟกัสใกล้ไม่ได้
+const zoom=async(s,v)=>{v.style.transform='';const t=s.getVideoTracks()[0],c=t.getCapabilities?.()||{};
+  if(c.focusMode?.includes('continuous'))await t.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+  if(c.zoom?.max>=2&&await t.applyConstraints({advanced:[{zoom:2}]}).then(()=>t.getSettings().zoom>=1.9,()=>false))return;
+  v.style.transform='scale(2)'};
 let stream=null,run=0,cand='',lastCode='',hit=null,audio=null,flash=0;
 const again=()=>{cand=lastCode='';hit=null;show('more',0);if(stream)$('note').textContent=HINT()};
-const HINT=()=>store?.hasKey?'ส่องบาร์โค้ดให้อยู่ในกรอบ ห่าง 15–20 ซม.':'ส่อง QR เชื่อมเครื่องจากหลังบ้านของเว็บร้าน';
+const HINT=()=>store?.hasKey?'ส่องตัวเลขใต้บาร์โค้ดให้อยู่ในกรอบ ห่าง 15 ซม.':'ส่อง QR เชื่อมเครื่องจากหลังบ้านของเว็บร้าน';
 const beep=f=>{try{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=.12;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.1)}catch{}
   $('aim').classList.add('hit');clearTimeout(flash);flash=setTimeout(()=>$('aim').classList.remove('hit'),350)};
 const told=()=>{$('note').textContent=`${hit.p.name} ${fmt(unit(hit)*100)} บาท`+(hit.qty>1?` × ${hit.qty}`:'')+' ใส่แล้ว';show('more',1)};
@@ -360,14 +379,14 @@ async function startCam(){
     if(!navigator.mediaDevices?.getUserMedia)throw new Error;
     const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
     if(id!==run){s.getTracks().forEach(t=>t.stop());return}
-    stream=s;const v=$('video');v.srcObject=s;await v.play();s.getVideoTracks()[0].onended=stopCam;
+    stream=s;const v=$('video');v.srcObject=s;await v.play();await zoom(s,v);if(id!==run)return;s.getVideoTracks()[0].onended=stopCam;
   }catch{if(id===run){show('aim',0);show('photo',1);$('note').textContent='เปิดกล้องไม่ได้ กดอนุญาตกล้องให้เว็บนี้ หรือถ่ายรูปแทน'}return}
   $('note').textContent='กำลังเตรียมตัวอ่าน…';
   try{await reader()}catch{if(id===run)$('note').textContent='โหลดตัวอ่านไม่ได้ เช็กอินเทอร์เน็ต แล้วปิดและเปิดกล้องใหม่';return}
-  if(id!==run)return;$('note').textContent=HINT();
+  digits();if(id!==run)return;$('note').textContent=HINT();const seen={i:0,n:0,text:''};
   for(let n=0,bad=0;id===run;n++){const v=$('video');
     if(v.videoWidth&&!document.hidden)try{
-      const c=await decode(n%2?pixels(v,v.videoWidth,v.videoHeight,1280,.6):pixels(v,v.videoWidth,v.videoHeight,1280));bad=0;
+      const c=await decode(n%2?pixels(v,v.videoWidth,v.videoHeight,1280,.6):pixels(v,v.videoWidth,v.videoHeight,1280))||strip(v,seen);bad=0;
       if(id!==run)return;
       // อ่านได้เหมือนกันสองครั้งก่อนเชื่อ ของชิ้นเดิมไม่นับซ้ำเอง ต้องกด +1 กันคิดเงินเกิน
       if(c){if(c===cand&&c!==lastCode){lastCode=c;await found(c)}cand=c}
@@ -379,7 +398,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)sto
 $('shot').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('note').textContent='กำลังอ่านรูป…';
   const u=URL.createObjectURL(f);try{const im=new Image;im.src=u;await im.decode();let c='';
     for(const [m,p] of [[1600,1],[2600,1],[1600,.6],[900,1]]){c=await decode(pixels(im,im.naturalWidth,im.naturalHeight,m,p));if(c)break}
-    if(c)await found(c);else $('note').textContent='อ่านไม่เจอ ลองถ่ายใกล้ขึ้น หรือกดค้นหาแล้วพิมพ์เลข'}catch{$('note').textContent='เปิดรูปนี้ไม่ได้ ลองใหม่'}
+    c||=await stripPhoto(im);
+    if(c)await found(c);else $('note').textContent='อ่านไม่เจอ ลองถ่ายให้ตัวเลขเต็มภาพ หรือกดค้นหาแล้วพิมพ์เลข'}catch{$('note').textContent='เปิดรูปนี้ไม่ได้ ลองใหม่'}
   URL.revokeObjectURL(u)};
 const start=d=>{let s=d&&d.st?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}
   if(s?.st?.items&&s.st.paid){st={...blank(),...s.st};last=s.last||null}draw()};
