@@ -10,7 +10,12 @@
 :root{color-scheme:dark;--ink:#17130f;--soft:#6a625a;--paper:#fff;--orange:#f29a38}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-#tools{display:grid;grid-template-columns:1.4fr 1fr;gap:8px;padding:8px 8px 6px}
+#tools{display:grid;grid-template-columns:1.2fr 1.2fr auto;gap:8px;padding:8px 8px 6px}
+#tools #share{background:var(--ink);color:#fff;padding:0 14px}
+#card{position:fixed;inset:0;z-index:5;overflow-y:auto;display:grid;place-content:safe center;justify-items:center;gap:14px;padding:16px;background:#fff;color:var(--ink);text-align:center}
+#card h2{font-size:26px;font-weight:600;line-height:1.25;margin:0}#card p{margin:0;max-width:26em;font-size:17px}
+#card canvas{width:min(76vw,54dvh,440px);image-rendering:pixelated}
+#card button{height:52px;padding:0 40px;border-radius:12px;background:var(--ink);font-size:20px}
 #tools button{height:44px;border-radius:10px;white-space:nowrap;font-size:17px;color:var(--ink);background:#ffd84a}
 #tools #look{background:#f4efe9;box-shadow:inset 0 0 0 1.5px #8b8178}
 #cam{position:relative;flex:1;min-height:104px;margin:0 8px 6px;border-radius:10px;overflow:hidden;background:#17130f;color:#fff}
@@ -86,7 +91,7 @@ button:focus-visible{outline:3px solid #6db3ff;outline-offset:2px}
 <h1>เครื่องคิดเลขทอนเงิน</h1>
 <div id="app">
 <section id="paper" aria-label="รายการและยอดเงิน">
-<div id="tools"><button id="scan">สแกนสินค้า</button><button id="look">ค้นหา / พิมพ์เลข</button></div>
+<div id="tools"><button id="scan">สแกนสินค้า</button><button id="look">ค้นหา / พิมพ์เลข</button><button id="share" aria-label="เปิด QR ให้เครื่องอื่นล็อกอิน">QR</button></div>
 <div id="cam" hidden><video id="video" playsinline muted></video><div class="aim" id="aim"></div><div id="say"><p id="note" role="status"></p><button id="more" hidden>+1 อีกชิ้น</button><label id="photo" hidden>ถ่ายรูปแทน<input id="shot" type="file" accept="image/*" capture="environment" aria-label="ถ่ายรูปบาร์โค้ด"></label></div></div>
 <div id="find" hidden>
 <div id="link" hidden><p id="linkmsg" role="status"></p><button id="qr">ส่อง QR เชื่อมเครื่อง</button><p>หรือวางกุญแจร้าน</p><input id="shopkey" type="password" autocomplete="off" spellcheck="false" aria-label="กุญแจร้าน"><button id="keysave">ใช้กุญแจนี้</button></div>
@@ -98,6 +103,7 @@ button:focus-visible{outline:3px solid #6db3ff;outline-offset:2px}
 </section>
 <section id="pad" aria-label="ปุ่มกด"><div id="cash"></div><div id="keys"></div></section>
 </div>
+<div id="card" role="dialog" aria-modal="true" aria-labelledby="cardt" hidden><h2 id="cardt">ให้เครื่องอื่นล็อกอิน</h2><canvas id="pic" width="1" height="1" role="img" aria-label="QR ล็อกอินเครื่องคิดเลข"></canvas><p id="cardmsg" role="status"></p><button id="cardx">ปิด</button></div>
 <script>
 // The shop's data for the GitHub copy of the page: prices in prices.json, sales in
 // days/<day>~<device>.json, both in a private repository named <site repo>-data.
@@ -288,7 +294,7 @@ for(const m of MONEY){const b=el('button',m.toLocaleString('en-US'),m<20?'coin':
 const NAME={'⌫':'ลบทีละตัว','AC':'ล้างทั้งหมด','×':'คูณ','÷':'หาร','−':'ลบ','+':'บวก','=':'เท่ากับ'};
 for(const k of ['7','8','9','⌫','÷','4','5','6','AC','×','1','2','3','−','+','00','0','.','=']){
   const b=el('button',k,'÷×−+='.includes(k)?'o':k==='⌫'||k==='AC'?'g':'');b.dataset.k=k;if(NAME[k])b.setAttribute('aria-label',NAME[k]);b.onclick=()=>press(k);$('keys').append(b)}
-addEventListener('keydown',e=>{if(e.target.matches?.('input')||e.metaKey||e.ctrlKey||e.altKey)return;
+addEventListener('keydown',e=>{if(!$('card').hidden){if(e.key==='Escape')closeCard();return}if(e.target.matches?.('input')||e.metaKey||e.ctrlKey||e.altKey)return;
   if(e.key==='Enter'&&e.target.closest?.('button')&&e.target.matches(':focus-visible'))return;
   const k={'*':'×','/':'÷','-':'−',Enter:'=',Backspace:'⌫',Escape:'AC'}[e.key]||e.key;
   if(/^([\d.+=×÷−⌫]|AC)$/.test(k)){e.preventDefault();press(k)}});
@@ -305,7 +311,7 @@ const addGoods=p=>{note='';if(!commit()){draw();return null}
 
 // ---- ค้นหา / พิมพ์เลข / เชื่อมเครื่อง
 const openFind=()=>{stopCam();show('find',1);const ok=store?.hasKey;show('link',!ok);show('search',ok);
-  if(!ok){$('linkmsg').textContent=store?'เครื่องนี้ยังไม่ได้เชื่อมกับราคาร้าน เปิดเว็บร้านบนเครื่องที่ใช้อยู่ ไปที่หลังบ้าน กด “เปิด QR ให้มือถือสแกน” แล้วส่องด้วยปุ่มนี้':'สแกนและค้นหาใช้ได้เมื่อเปิดจากเว็บร้านบน GitHub';for(const i of ['qr','shopkey','keysave'])$(i).disabled=!store}
+  if(!ok){$('linkmsg').textContent=store?'เครื่องนี้ยังไม่ได้เชื่อมกับราคาร้าน เปิดเครื่องคิดเลขบนเครื่องที่ใช้อยู่แล้ว กดปุ่ม QR มุมขวาบน แล้วส่องด้วยปุ่มนี้':'สแกนและค้นหาใช้ได้เมื่อเปิดจากเว็บร้านบน GitHub';for(const i of ['qr','shopkey','keysave'])$(i).disabled=!store}
   drawList()};
 const drawList=()=>{const q=$('q').value.trim().toLowerCase(),dig=q.replace(/[๐-๙]/g,d=>d.charCodeAt(0)-3664).replace(/[\s-]/g,'');
   const hits=!q?shop:shop.filter(p=>p.name.toLowerCase().includes(q)||/^\d{3,}$/.test(dig)&&(p.barcodes||[]).some(b=>b.includes(dig)));
@@ -319,6 +325,21 @@ const useKey=async k=>{$('linkmsg').textContent='กำลังตรวจก�
   try{await store.setKey(k);$('shopkey').value='';return true}
   catch(e){$('linkmsg').textContent=e.code==='bad-key'?'กุญแจนี้ใช้ไม่ได้หรือหมดอายุ':e.code==='no-file'?'กุญแจนี้ไม่ใช่ของร้านนี้':'ตรวจกุญแจไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่';return false}};
 $('keysave').onclick=async()=>{const k=$('shopkey').value.trim();if(k&&await useKey(k))openFind()};
+
+// ---- QR ให้เครื่องอื่นล็อกอิน: ลิงก์หน้านี้พร้อมกุญแจร้าน สร้างในเครื่อง ไม่ส่งออกไปไหน ปิดเองใน 2 นาที
+let maker=null,hideAt=0;
+const qrMaker=()=>maker??=new Promise((ok,no)=>{const s=el('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.js';s.crossOrigin='anonymous';s.integrity='sha384-e9EFD6BGC90bkW9aDV5xbbBfzwN7G8YImHao2lfLVKV/hPB0E0go+H3I64h7oHtA';s.onload=ok;s.onerror=()=>{maker=null;no()};document.head.append(s)});
+const closeCard=()=>{clearTimeout(hideAt);show('card',0);$('pic').width=$('pic').height=1};
+$('share').onclick=async()=>{if(!store?.hasKey)return openFind();
+  stopCam();show('find',0);show('pic',0);show('card',1);$('cardmsg').textContent='กำลังสร้าง QR…';$('cardx').focus();
+  try{await qrMaker()}catch{$('cardmsg').textContent='สร้าง QR ไม่ได้ เช็กอินเทอร์เน็ตแล้วลองใหม่';return}
+  if($('card').hidden)return;
+  const q=qrcode(0,'L');q.addData(store.deviceLink());q.make();const n=q.getModuleCount(),c=$('pic'),x=c.getContext('2d');c.width=c.height=(n+8)*8;
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.width);x.fillStyle='#000';for(let i=0;i<n;i++)for(let j=0;j<n;j++)if(q.isDark(i,j))x.fillRect((j+4)*8,(i+4)*8,8,8);
+  show('pic',1);$('cardmsg').textContent='เปิดกล้องของเครื่องอื่นส่อง QR นี้ แล้วแตะลิงก์ที่ขึ้น เครื่องคิดเลขจะเปิดพร้อมราคาร้าน ให้เฉพาะคนในร้าน เพราะ QR นี้มีกุญแจร้าน';
+  clearTimeout(hideAt);hideAt=setTimeout(closeCard,120000)};
+$('cardx').onclick=closeCard;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)closeCard()});
 
 // ---- กล้อง: ตัวอ่านโหลดครั้งแรกตอนกดสแกน เครื่องคิดเลขจึงเปิดไว
 const ZX='https://cdn.jsdelivr.net/npm/zxing-wasm@3.1.0/dist/';
@@ -354,7 +375,7 @@ const zoom=async(s,v)=>{v.style.transform='';const t=s.getVideoTracks()[0],c=t.g
   v.style.transform='scale(2)'};
 let stream=null,run=0,cand='',lastCode='',hit=null,audio=null,flash=0;
 const again=()=>{cand=lastCode='';hit=null;show('more',0);if(stream)$('note').textContent=HINT()};
-const HINT=()=>store?.hasKey?'ส่องตัวเลขใต้บาร์โค้ดให้อยู่ในกรอบ ห่าง 15 ซม.':'ส่อง QR เชื่อมเครื่องจากหลังบ้านของเว็บร้าน';
+const HINT=()=>store?.hasKey?'ส่องตัวเลขใต้บาร์โค้ดให้อยู่ในกรอบ ห่าง 15 ซม.':'ส่อง QR จากเครื่องคิดเลขของเครื่องที่ใช้อยู่แล้ว';
 const beep=f=>{try{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=.12;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.1)}catch{}
   $('aim').classList.add('hit');clearTimeout(flash);flash=setTimeout(()=>$('aim').classList.remove('hit'),350)};
 const told=()=>{$('note').textContent=`${hit.p.name} ${fmt(unit(hit)*100)} บาท`+(hit.qty>1?` × ${hit.qty}`:'')+' ใส่แล้ว';show('more',1)};
